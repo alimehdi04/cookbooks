@@ -3,6 +3,9 @@ package ai.rumik.silk.cookbook;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.web.socket.config.annotation.EnableWebSocket;
+import org.springframework.web.socket.config.annotation.WebSocketConfigurer;
+import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry;
 
 /**
  * Spring Boot bridge: browser ⇄ Spring Boot ⇄ Silk realtime socket.
@@ -18,7 +21,19 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
  */
 @SpringBootApplication
 @EnableConfigurationProperties(SilkProperties.class)
-public class SilkBridgeApplication {
+@EnableWebSocket
+public class SilkBridgeApplication implements WebSocketConfigurer {
+
+  private final AgentBridgeHandler bridge;
+
+  SilkBridgeApplication(AgentBridgeHandler bridge) {
+    this.bridge = bridge;
+  }
+
+  @Override
+  public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
+    registry.addHandler(bridge, "/ws/agent");   // same-origin only by default: the page is served from here
+  }
 
   public static void main(String[] args) {
     SpringApplication.run(SilkBridgeApplication.class, args);

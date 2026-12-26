@@ -55,6 +55,11 @@ public class SilkApi {
     return body.path("access_token").asString();
   }
 
+  /** A realtime session for this token; call connect() on it. */
+  public SilkRealtimeSession openSession(String accessToken, SilkRealtimeSession.Listener listener) {
+    return new SilkRealtimeSession(http, props.baseUrl(), accessToken, listener);
+  }
+
   static JsonNode parseOrEmpty(String s) {
     try {
       return JSON.readTree(s);

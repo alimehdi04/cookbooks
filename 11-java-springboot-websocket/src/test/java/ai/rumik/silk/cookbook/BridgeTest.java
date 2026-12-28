@@ -6,6 +6,8 @@ import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.net.http.WebSocket;
 import java.nio.ByteBuffer;
 import java.time.Duration;
@@ -160,7 +162,33 @@ class BridgeTest {
     assertThat(browser.closeCode.get(WAIT.toSeconds(), TimeUnit.SECONDS)).isEqualTo(4000);
   }
 
+  @Test
+  void agentTokenPassesSilk201Through() throws Exception {
+    HttpResponse<String> r = postAgentToken(PORT);
+    assertThat(r.statusCode()).isEqualTo(201);
+    assertThat(r.headers().firstValue("Content-Type")).hasValueSatisfying(ct -> assertThat(ct).startsWith("application/json"));
+    assertThat(JSON.readTree(r.body())).isEqualTo(JSON.readTree(
+        "{\"access_token\":\"wct_test\",\"expires_in\":300,\"sample_rate\":24000}"));
+    assertThat(silk.lastAuthorization.get()).isEqualTo("Bearer rk_test_dummy");   // the key stays server-side
+  }
+
+  @Test
+  void agentTokenPassesSilk4xxThrough() throws Exception {
+    silk.registerStatus = 409;
+    HttpResponse<String> r = postAgentToken(PORT);
+    assertThat(r.statusCode()).isEqualTo(409);
+    assertThat(JSON.readTree(r.body())).isEqualTo(JSON.readTree(
+        "{\"error\":\"agent exists but was never deployed\",\"code\":\"agent_not_deployed\"}"));
+  }
+
   // ------------------------------------------------------------------ helpers
+
+  static HttpResponse<String> postAgentToken(int port) throws Exception {
+    return HttpClient.newHttpClient().send(
+        HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/agent-token"))
+            .POST(HttpRequest.BodyPublishers.noBody()).build(),
+        HttpResponse.BodyHandlers.ofString());
+  }
 
   Browser startedCall() throws Exception {
     Browser b = Browser.connect();
